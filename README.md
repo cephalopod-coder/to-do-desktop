@@ -57,20 +57,18 @@ cargo test --manifest-path src-tauri/Cargo.toml
 - Remaining estimated workload with unestimated work shown separately
 - Deterministic next-task recommendation with human-readable reasons
 - Title-first quick add that schedules work for today
-- Ctrl+N, Ctrl+1/2/3, Ctrl+Enter, and Escape keyboard shortcuts
 - Assignment parents with schedulable subtasks
+- Test tracking with course, date, time, location, quiz/midterm/final type, and delivery mode
+- Meeting tracking with name, date, time, and optional course
 - Derived assignment progress and remaining-time calculations
 - Persistent subtask ordering with keyboard-accessible controls
 - Scheduled subtasks included in Today workload and recommendations
 - Upcoming workspace combining tasks, assignments, and subtasks
 - Overdue, upcoming, and no-deadline sections with days remaining
 - Combined text, course, category, item-type, and completion filters
-- Ctrl+K search focus and arrow-key result navigation
 - Monday-first month, week, and day calendar views
 - Visually distinct planned work and deadline events
 - Explicit, keyboard-accessible rescheduling and unscheduled-work planning
-- Persistent default daily capacity and per-date overrides
-- Scheduled workload totals and overload warnings
 - Light, dark, and system theme preferences
 - Default task duration and Monday/Sunday week-start preferences
 - Local notification preference for future notification support

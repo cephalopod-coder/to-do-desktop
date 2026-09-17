@@ -1,14 +1,11 @@
-import {
-  NavLink,
-  Navigate,
-  Route,
-  Routes,
-  useNavigate,
-} from "react-router-dom";
+import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { useEffect } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { TaskPage } from "./features/tasks/TaskPage";
 import { GroupSettingsPage } from "./features/groups/GroupSettingsPage";
+import { CoursePage } from "./features/groups/CoursePage";
+import { TestsPage } from "./features/assessments/TestsPage";
+import { MeetingsPage } from "./features/meetings/MeetingsPage";
 import { AssignmentPage } from "./features/assignments/AssignmentPage";
 import { UpcomingPage } from "./features/upcoming/UpcomingPage";
 import { CalendarPage } from "./features/calendar/CalendarPage";
@@ -18,12 +15,14 @@ import "./App.css";
 const sections: ReadonlyArray<{
   path: string;
   label: string;
-  shortcut?: string;
 }> = [
-  { path: "/today", label: "Today", shortcut: "Ctrl+1" },
+  { path: "/today", label: "Today" },
   { path: "/assignments", label: "Assignments" },
-  { path: "/calendar", label: "Calendar", shortcut: "Ctrl+2" },
-  { path: "/upcoming", label: "Upcoming", shortcut: "Ctrl+3" },
+  { path: "/tests", label: "Tests" },
+  { path: "/meetings", label: "Meetings" },
+  { path: "/courses", label: "Courses" },
+  { path: "/calendar", label: "Calendar" },
+  { path: "/upcoming", label: "Upcoming" },
   { path: "/settings", label: "Settings" },
 ];
 
@@ -64,24 +63,6 @@ function TitleBar() {
 }
 
 export default function App() {
-  const navigate = useNavigate();
-  useEffect(() => {
-    const handleShortcut = (event: KeyboardEvent) => {
-      if (!event.ctrlKey) return;
-      const paths: Record<string, string> = {
-        "1": "/today",
-        "2": "/calendar",
-        "3": "/upcoming",
-      };
-      const path = paths[event.key];
-      if (path) {
-        event.preventDefault();
-        navigate(path);
-      }
-    };
-    window.addEventListener("keydown", handleShortcut);
-    return () => window.removeEventListener("keydown", handleShortcut);
-  }, [navigate]);
   useEffect(() => {
     void settingsApi
       .get()
@@ -95,7 +76,7 @@ export default function App() {
         <aside className="sidebar">
           <div className="brand">TO-DO</div>
           <nav aria-label="Primary navigation">
-            {sections.map(({ path, label, shortcut }) => (
+            {sections.map(({ path, label }) => (
               <NavLink
                 key={path}
                 to={path}
@@ -104,7 +85,6 @@ export default function App() {
                 }
               >
                 <span>{label}</span>
-                {shortcut && <kbd>{shortcut}</kbd>}
               </NavLink>
             ))}
           </nav>
@@ -114,6 +94,9 @@ export default function App() {
             <Route path="/" element={<Navigate to="/today" replace />} />
             <Route path="/today" element={<TaskPage />} />
             <Route path="/assignments" element={<AssignmentPage />} />
+            <Route path="/tests" element={<TestsPage />} />
+            <Route path="/meetings" element={<MeetingsPage />} />
+            <Route path="/courses" element={<CoursePage />} />
             <Route path="/upcoming" element={<UpcomingPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/settings" element={<GroupSettingsPage />} />
@@ -123,6 +106,9 @@ export default function App() {
                   path !== "/today" &&
                   path !== "/settings" &&
                   path !== "/assignments" &&
+                  path !== "/tests" &&
+                  path !== "/meetings" &&
+                  path !== "/courses" &&
                   path !== "/upcoming" &&
                   path !== "/calendar",
               )

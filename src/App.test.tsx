@@ -36,5 +36,9 @@ describe("application shell", () => {
     expect(
       screen.getByRole("navigation", { name: "Primary navigation" }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tests" })).toHaveAttribute(
+      "href",
+      "/tests",
+    );
   });
 });

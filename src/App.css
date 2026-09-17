@@ -15,15 +15,17 @@
 }
 
 :root {
-  --color-yellow: #ffcc00;
+  /* Warm neutral palette. The legacy variable name is retained to keep the
+     theme change isolated from component structure. */
+  --color-yellow: #f4efe4;
   --color-black: #000000;
-  --color-surface: #ffcc00;
-  --color-muted: #000000;
-  --color-positive: #54b948;
-  --color-negative: #a7190b;
-  --color-page: #ffcc00;
-  --border-width: 2px;
-  --border-radius: 2px;
+  --color-surface: #faf7f0;
+  --color-muted: #625d54;
+  --color-positive: #181818;
+  --color-negative: #181818;
+  --color-page: #eee8dc;
+  --border-width: 1px;
+  --border-radius: 10px;
   font-family: "Urbanist", Arial, Helvetica, sans-serif;
   color: var(--color-black);
   background: var(--color-page);
@@ -34,14 +36,14 @@
 :root[data-theme="dark"] {
   --color-page: #000000;
   --color-surface: #000000;
-  --color-muted: #ffcc00;
-  color: #ffcc00;
+  --color-muted: #bdb5a7;
+  color: #f4efe4;
 }
 
 :root[data-theme="light"] {
-  --color-page: #ffcc00;
-  --color-surface: #ffcc00;
-  --color-muted: #000000;
+  --color-page: #eee8dc;
+  --color-surface: #faf7f0;
+  --color-muted: #625d54;
   color: #000000;
 }
 
@@ -80,9 +82,9 @@ textarea:focus-visible,
 select:focus-visible,
 a:focus-visible,
 [tabindex="0"]:focus-visible {
-  outline: 3px solid var(--color-yellow);
+  outline: 2px solid currentColor;
   outline-offset: 3px;
-  box-shadow: 0 0 0 2px var(--color-black);
+  box-shadow: none;
 }
 h1,
 h2,
@@ -112,7 +114,7 @@ h1 {
   padding-left: 14px;
   color: var(--color-yellow);
   background: var(--color-black);
-  border-bottom: var(--border-width) solid var(--color-yellow);
+  border-bottom: var(--border-width) solid #303030;
   font-family: "Figtree", Arial, Helvetica, sans-serif;
   font-size: 0.76rem;
   font-weight: 900;
@@ -130,7 +132,7 @@ h1 {
   width: 46px;
   min-height: 100%;
   border: 0;
-  border-left: 1px solid var(--color-yellow);
+  border-left: 1px solid #303030;
   border-radius: 0;
   padding: 0;
   color: var(--color-yellow);
@@ -142,8 +144,8 @@ h1 {
   background: var(--color-yellow);
 }
 .window-controls .close-window:hover {
-  color: var(--color-yellow);
-  background: var(--color-negative);
+  color: var(--color-black);
+  background: var(--color-yellow);
 }
 .app-shell {
   display: grid;
@@ -203,8 +205,11 @@ kbd {
 }
 .task-page,
 .assignment-page,
+.tests-page,
+.meetings-page,
 .upcoming-page,
 .settings-page,
+.courses-page,
 .calendar-page {
   margin: 0 auto;
 }
@@ -214,11 +219,21 @@ kbd {
 .assignment-page {
   max-width: 980px;
 }
+.tests-page {
+  max-width: 980px;
+}
+.meetings-page {
+  max-width: 980px;
+}
 .upcoming-page {
   max-width: 1080px;
 }
 .settings-page {
   max-width: 1120px;
+}
+.courses-page {
+  max-width: 900px;
+  margin: 0 auto;
 }
 .calendar-page {
   max-width: 1240px;
@@ -257,7 +272,7 @@ button {
   border-radius: var(--border-radius);
   padding: 9px 13px;
   color: var(--color-black);
-  background: var(--color-yellow);
+  background: var(--color-surface);
   font-weight: 800;
 }
 button:hover {
@@ -309,6 +324,84 @@ input[type="color"] {
 }
 label {
   font-weight: 750;
+}
+
+.date-picker {
+  position: relative;
+  min-width: 0;
+}
+.date-picker-trigger {
+  width: 100%;
+  min-height: 40px;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-family: inherit;
+  font-weight: 400;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.date-picker-popover {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  z-index: 30;
+  width: min(310px, calc(100vw - 32px));
+  padding: 12px;
+  border: var(--border-width) solid var(--color-black);
+  border-radius: 14px;
+  color: var(--color-black);
+  background: var(--color-yellow);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 22%);
+}
+.date-picker-popover header {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  text-align: center;
+}
+.date-picker-popover header button {
+  padding: 5px 9px;
+}
+.date-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+.date-picker-weekday {
+  padding: 5px 0;
+  color: var(--color-muted);
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+}
+.date-picker-day {
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 8px;
+  padding: 0;
+  color: var(--color-black);
+  background: transparent;
+  font-family: inherit;
+  font-weight: 600;
+}
+.date-picker-day:hover,
+.date-picker-day.selected {
+  color: var(--color-yellow);
+  background: var(--color-black);
+}
+.date-picker-day.outside {
+  opacity: 0.36;
+}
+.date-picker-clear {
+  width: 100%;
+  margin-top: 8px;
+  padding: 7px;
+  font-family: inherit;
+  font-weight: 600;
 }
 
 .quick-add {
@@ -461,7 +554,7 @@ label {
 .task-card.completed {
   border-color: var(--color-positive);
   border-left-width: 8px;
-  background: var(--color-yellow);
+  background: var(--color-surface);
   opacity: 0.78;
 }
 .task-card.completed strong {
@@ -514,13 +607,13 @@ label {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgb(0 0 0 / 76%);
+  background: rgb(0 0 0 / 64%);
 }
 .dialog {
   width: min(680px, 100%);
   max-height: calc(100vh - 40px);
   overflow: auto;
-  border: 3px solid var(--color-black);
+  border: var(--border-width) solid var(--color-black);
   border-radius: var(--border-radius);
   color: var(--color-black);
   background: var(--color-yellow);
@@ -827,9 +920,93 @@ label {
   gap: 8px;
   margin: 24px 0;
 }
+.test-create,
+.meeting-create {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 8px;
+  margin: 24px 0;
+}
+.test-create input,
+.test-create select,
+.test-create > .date-picker,
+.meeting-create input,
+.meeting-create select,
+.meeting-create > .date-picker {
+  min-width: 0;
+}
+.test-list,
+.meeting-list {
+  display: grid;
+  gap: 10px;
+}
+.test-card,
+.meeting-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 24px;
+  padding: 18px 20px;
+  border: var(--border-width) solid var(--color-black);
+  border-radius: var(--border-radius);
+  background: var(--color-surface);
+}
+.test-card > div:first-child {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px 10px;
+}
+.meeting-card > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+.test-card h2,
+.test-card p,
+.meeting-card h2,
+.meeting-card p {
+  margin: 0;
+}
+.test-card h2,
+.meeting-card h2 {
+  font-size: 1.1rem;
+}
+.test-card p,
+.meeting-card p {
+  grid-column: 2;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+.test-meta {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-size: 0.8rem;
+}
+.meeting-meta {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-size: 0.8rem;
+}
 .assignment-create input,
 .subtask-create input {
   min-width: 0;
+}
+.assignment-create > input,
+.assignment-create > select,
+.assignment-create > button,
+.assignment-create > .date-picker,
+.subtask-create > input,
+.subtask-create > select,
+.subtask-create > button,
+.subtask-create > .date-picker {
+  height: 44px;
+}
+.assignment-create > .date-picker .date-picker-trigger,
+.subtask-create > .date-picker .date-picker-trigger {
+  height: 100%;
+  min-height: 0;
 }
 .assignment-list {
   display: grid;
@@ -917,7 +1094,10 @@ label {
   gap: 16px;
 }
 .settings-grid {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
+  margin-top: 28px;
+}
+.courses-card {
   margin-top: 28px;
 }
 .preferences-grid {
@@ -1015,6 +1195,8 @@ label {
 }
 :root[data-theme="dark"] .task-card,
 :root[data-theme="dark"] .assignment-card,
+:root[data-theme="dark"] .test-card,
+:root[data-theme="dark"] .meeting-card,
 :root[data-theme="dark"] .settings-card,
 :root[data-theme="dark"] .filter-panel,
 :root[data-theme="dark"] .upcoming-list li,
@@ -1028,7 +1210,8 @@ label {
 }
 :root[data-theme="dark"] input,
 :root[data-theme="dark"] textarea,
-:root[data-theme="dark"] select {
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] .date-picker-trigger {
   border-color: var(--color-yellow);
   color: var(--color-black);
   background: var(--color-yellow);
@@ -1058,11 +1241,13 @@ label {
   :root:not([data-theme="light"]) {
     --color-page: #000000;
     --color-surface: #000000;
-    --color-muted: #ffcc00;
-    color: #ffcc00;
+    --color-muted: #bdb5a7;
+    color: #f4efe4;
   }
   :root:not([data-theme="light"]) .task-card,
   :root:not([data-theme="light"]) .assignment-card,
+  :root:not([data-theme="light"]) .test-card,
+  :root:not([data-theme="light"]) .meeting-card,
   :root:not([data-theme="light"]) .settings-card,
   :root:not([data-theme="light"]) .filter-panel,
   :root:not([data-theme="light"]) .upcoming-list li,
@@ -1076,7 +1261,8 @@ label {
   }
   :root:not([data-theme="light"]) input,
   :root:not([data-theme="light"]) textarea,
-  :root:not([data-theme="light"]) select {
+  :root:not([data-theme="light"]) select,
+  :root:not([data-theme="light"]) .date-picker-trigger {
     color: var(--color-black);
     background: var(--color-yellow);
   }
@@ -1095,7 +1281,7 @@ label {
     margin-bottom: 14px;
   }
   nav {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .nav-link {
     justify-content: center;
@@ -1136,8 +1322,23 @@ label {
   }
   .assignment-create,
   .subtask-create,
+  .test-create,
+  .meeting-create,
   .filter-panel {
     grid-template-columns: 1fr 1fr;
+  }
+  .test-card,
+  .meeting-card {
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+  }
+  .test-meta,
+  .meeting-meta {
+    justify-items: start;
+  }
+  .test-card .danger-text,
+  .meeting-card .danger-text {
+    grid-column: 2;
   }
   .calendar-toolbar {
     flex-wrap: wrap;

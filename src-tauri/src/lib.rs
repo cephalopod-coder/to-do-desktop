@@ -17,6 +17,12 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::list_assessments,
+            commands::create_assessment,
+            commands::delete_assessment,
+            commands::list_meetings,
+            commands::create_meeting,
+            commands::delete_meeting,
             commands::list_tasks,
             commands::list_assignments,
             commands::create_assignment,

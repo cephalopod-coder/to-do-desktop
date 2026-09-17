@@ -2,6 +2,9 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { assignmentApi } from "./api";
 import type { Assignment, Task, TaskInput } from "../tasks/types";
 import { formatMinutes } from "../today/planning";
+import { groupApi } from "../groups/api";
+import type { Course } from "../groups/types";
+import { DatePicker } from "../../components/DatePicker";
 
 const baseInput = (title: string): TaskInput => ({
   title,
@@ -32,11 +35,17 @@ const fromTask = (task: Task, title = task.title): TaskInput => ({
 
 export function AssignmentPage() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const load = useCallback(async () => {
     try {
-      setAssignments(await assignmentApi.list());
+      const [nextAssignments, nextCourses] = await Promise.all([
+        assignmentApi.list(),
+        groupApi.listCourses(),
+      ]);
+      setAssignments(nextAssignments);
+      setCourses(nextCourses);
       setError(null);
     } catch (reason) {
       setError(
@@ -60,9 +69,7 @@ export function AssignmentPage() {
     if (!title) return;
     const input = baseInput(title);
     input.dueDate = String(data.get("dueDate") ?? "") || null;
-    input.estimatedMinutes = data.get("estimate")
-      ? Number(data.get("estimate"))
-      : null;
+    input.courseId = data.get("courseId") ? Number(data.get("courseId")) : null;
     try {
       await assignmentApi.create(input);
       form.reset();
@@ -157,14 +164,17 @@ export function AssignmentPage() {
           required
           maxLength={200}
         />
-        <input name="dueDate" aria-label="Assignment due date" type="date" />
-        <input
-          name="estimate"
-          aria-label="Assignment estimate in minutes"
-          type="number"
-          min="0"
-          placeholder="Minutes"
-        />
+        <DatePicker name="dueDate" label="Assignment due date" />
+        <select name="courseId" aria-label="Assignment course" defaultValue="">
+          <option value="">No course</option>
+          {courses
+            .filter((course) => !course.isArchived)
+            .map((course) => (
+              <option key={course.id} value={course.id}>
+                {course.name}
+              </option>
+            ))}
+        </select>
         <button className="primary">Add assignment</button>
       </form>
       {busy ? (
@@ -291,10 +301,9 @@ export function AssignmentPage() {
                     placeholder="Add a subtask"
                     required
                   />
-                  <input
+                  <DatePicker
                     name="plannedDate"
-                    aria-label="Planned date"
-                    type="date"
+                    label={`Planned date for ${assignment.title}`}
                   />
                   <input
                     name="estimate"

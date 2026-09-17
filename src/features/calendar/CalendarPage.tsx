@@ -2,18 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { assignmentApi } from "../assignments/api";
 import { taskApi } from "../tasks/api";
 import type { Task, TaskInput } from "../tasks/types";
-import { formatMinutes, localDate } from "../today/planning";
+import { localDate } from "../today/planning";
 import { mergeUpcomingItems } from "../upcoming/filtering";
 import {
   addDays,
   addMonths,
-  dayLoad,
   fromDateKey,
   monthGrid,
   weekDays,
 } from "./calendar";
-import { calendarApi } from "./api";
 import { settingsApi, type Preferences } from "../settings/api";
+import { DatePicker } from "../../components/DatePicker";
 
 type View = "month" | "week" | "day";
 const fromTask = (task: Task, plannedDate: string | null): TaskInput => ({
@@ -38,27 +37,18 @@ export function CalendarPage() {
   const [anchor, setAnchor] = useState(today);
   const [selected, setSelected] = useState(today);
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [capacity, setCapacity] = useState(240);
-  const [overrides, setOverrides] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const [weekStart, setWeekStart] =
     useState<Preferences["weekStartDay"]>("monday");
   const load = useCallback(async () => {
     try {
-      const [workItems, assignments, settings, rows, preferences] =
-        await Promise.all([
-          taskApi.list(),
-          assignmentApi.list(),
-          calendarApi.getSettings(),
-          calendarApi.listOverrides(),
-          settingsApi.get(),
-        ]);
+      const [workItems, assignments, preferences] = await Promise.all([
+        taskApi.list(),
+        assignmentApi.list(),
+        settingsApi.get(),
+      ]);
       setTasks(mergeUpcomingItems(workItems, assignments));
-      setCapacity(settings.dailyCapacityMinutes);
-      setOverrides(
-        Object.fromEntries(rows.map((row) => [row.date, row.capacityMinutes])),
-      );
       setWeekStart(preferences.weekStartDay);
       setError(null);
     } catch (reason) {
@@ -89,7 +79,14 @@ export function CalendarPage() {
       task.plannedDate === null &&
       task.kind !== "assignment",
   );
-  const selectedLoad = dayLoad(tasks, selected, capacity, overrides);
+  const workForDate = (date: string) => {
+    const incomplete = tasks.filter((task) => task.completedAt === null);
+    return {
+      planned: incomplete.filter((task) => task.plannedDate === date),
+      deadlines: incomplete.filter((task) => task.dueDate === date),
+    };
+  };
+  const selectedWork = workForDate(selected);
   async function reschedule(task: Task, date: string | null) {
     try {
       await taskApi.update(task.id, fromTask(task, date));
@@ -97,30 +94,6 @@ export function CalendarPage() {
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "Could not reschedule item",
-      );
-    }
-  }
-  async function saveDefault(value: number) {
-    try {
-      setCapacity(
-        (await calendarApi.setDailyCapacity(value)).dailyCapacityMinutes,
-      );
-    } catch (reason) {
-      setError(
-        reason instanceof Error ? reason.message : "Could not save capacity",
-      );
-    }
-  }
-  async function saveOverride(value: string) {
-    try {
-      await calendarApi.setOverride(
-        selected,
-        value === "" ? null : Number(value),
-      );
-      await load();
-    } catch (reason) {
-      setError(
-        reason instanceof Error ? reason.message : "Could not save override",
       );
     }
   }
@@ -181,18 +154,6 @@ export function CalendarPage() {
             day: view === "day" ? "numeric" : undefined,
           })}
         </strong>
-        <label>
-          Daily capacity{" "}
-          <input
-            type="number"
-            min="0"
-            max="1440"
-            value={capacity}
-            onChange={(event) => setCapacity(Number(event.target.value))}
-            onBlur={(event) => void saveDefault(Number(event.target.value))}
-          />{" "}
-          min
-        </label>
       </div>
       {busy ? (
         <p>Loading calendar…</p>
@@ -208,13 +169,13 @@ export function CalendarPage() {
               </strong>
             ))}
           {dates.map((date) => {
-            const loadForDay = dayLoad(tasks, date, capacity, overrides);
+            const work = workForDate(date);
             const outside =
               fromDateKey(date).getMonth() !== fromDateKey(anchor).getMonth();
             return (
               <button
                 key={date}
-                className={`calendar-day ${selected === date ? "selected" : ""} ${loadForDay.overloaded ? "overloaded" : ""} ${outside && view === "month" ? "outside" : ""}`}
+                className={`calendar-day ${selected === date ? "selected" : ""} ${outside && view === "month" ? "outside" : ""}`}
                 onClick={() => setSelected(date)}
               >
                 <span className="day-number">
@@ -224,20 +185,15 @@ export function CalendarPage() {
                     day: "numeric",
                   })}
                 </span>
-                <span className="load-label">
-                  {formatMinutes(loadForDay.scheduledMinutes)} /{" "}
-                  {formatMinutes(loadForDay.capacityMinutes)}
-                  {loadForDay.unestimated > 0 && ` +${loadForDay.unestimated}?`}
-                </span>
                 <span className="calendar-events">
-                  {loadForDay.planned
+                  {work.planned
                     .slice(0, view === "month" ? 2 : 5)
                     .map((task) => (
                       <span className="planned-event" key={`p-${task.id}`}>
                         {task.title}
                       </span>
                     ))}
-                  {loadForDay.deadlines.slice(0, 2).map((task) => (
+                  {work.deadlines.slice(0, 2).map((task) => (
                     <span className="deadline-event" key={`d-${task.id}`}>
                       Due: {task.title}
                     </span>
@@ -257,39 +213,16 @@ export function CalendarPage() {
               day: "numeric",
             })}
           </h2>
-          <p
-            className={
-              selectedLoad.overloaded ? "overload-warning" : "capacity-ok"
-            }
-          >
-            {formatMinutes(selectedLoad.scheduledMinutes)} scheduled of{" "}
-            {formatMinutes(selectedLoad.capacityMinutes)} capacity{" "}
-            {selectedLoad.overloaded ? "— overloaded" : ""}
-          </p>
-          <label className="override-field">
-            Capacity override{" "}
-            <input
-              type="number"
-              min="0"
-              max="1440"
-              defaultValue={overrides[selected] ?? ""}
-              key={selected}
-              placeholder={`${capacity}`}
-              onBlur={(event) => void saveOverride(event.target.value)}
-            />{" "}
-            minutes
-          </label>
           <ul className="day-task-list">
-            {selectedLoad.planned.map((task) => (
+            {selectedWork.planned.map((task) => (
               <li key={task.id}>
                 <span>{task.title}</span>
-                <input
-                  aria-label={`Reschedule ${task.title}`}
-                  type="date"
-                  value={task.plannedDate ?? ""}
-                  onChange={(event) =>
-                    void reschedule(task, event.target.value || null)
-                  }
+                <DatePicker
+                  key={`${task.id}-${task.plannedDate ?? "unscheduled"}`}
+                  name={`plannedDate-${task.id}`}
+                  label={`Reschedule ${task.title}`}
+                  initialValue={task.plannedDate}
+                  onChange={(date) => void reschedule(task, date)}
                 />
               </li>
             ))}

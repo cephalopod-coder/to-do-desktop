@@ -9,12 +9,11 @@ Run this checklist against the packaged application before accepting a release. 
 - [ ] Confirm Today opens without a terminal or network connection.
 - [ ] Close and reopen the app; confirm data remains present.
 
-## Tasks and keyboard access
+## Tasks and accessibility
 
 - [ ] Create a task with every optional field, then edit it.
 - [ ] Complete, reopen, and delete a sample task.
 - [ ] Use quick add and confirm the task is planned for today.
-- [ ] Verify Ctrl+N, Ctrl+K, Ctrl+1/2/3, Ctrl+Enter, and Escape.
 - [ ] Complete primary workflows using only the keyboard.
 - [ ] Confirm focus indicators are visible and status is not communicated by colour alone.
 
@@ -26,13 +25,24 @@ Run this checklist against the packaged application before accepting a release. 
 - [ ] Confirm scheduled subtasks appear on Today and Calendar.
 - [ ] Confirm assignment cascade deletion asks for confirmation.
 
+## Tests
+
+- [ ] Add a quiz, midterm, and final with dates, times, locations, and courses.
+- [ ] Confirm online and in-person delivery modes are saved and displayed.
+- [ ] Delete a sample test and confirm the remaining tests keep their order.
+
+## Meetings
+
+- [ ] Add meetings with and without a course, then restart the app.
+- [ ] Confirm meeting dates and times are retained and sorted.
+- [ ] Delete a sample meeting.
+
 ## Upcoming and calendar
 
 - [ ] Combine text, course, category, type, and completion filters.
 - [ ] Verify overdue and days-remaining labels around today's date.
 - [ ] Check month, week, and day calendar views.
 - [ ] Reschedule work and plan an unscheduled item.
-- [ ] Set a capacity override and confirm overload warnings update.
 
 ## Settings and data safety
 

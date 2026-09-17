@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { assignmentApi } from "../assignments/api";
 import { groupApi } from "../groups/api";
 import type { Category, Course } from "../groups/types";
@@ -25,7 +25,6 @@ export function UpcomingPage() {
   const [completion, setCompletion] = useState<CompletionFilter>("incomplete");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
-  const searchRef = useRef<HTMLInputElement>(null);
   const today = localDate();
 
   const load = useCallback(async () => {
@@ -57,17 +56,6 @@ export function UpcomingPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
-  useEffect(() => {
-    const shortcut = (event: KeyboardEvent) => {
-      if (event.ctrlKey && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
-  }, []);
-
   const filtered = useMemo(
     () => filterItems(items, { query, courseId, categoryId, kind, completion }),
     [items, query, courseId, categoryId, kind, completion],
@@ -83,23 +71,6 @@ export function UpcomingPage() {
       );
     }
   }
-  function focusFirstResult(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      document.querySelector<HTMLElement>("[data-upcoming-item]")?.focus();
-    }
-  }
-  function moveResultFocus(event: React.KeyboardEvent<HTMLElement>) {
-    if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
-    event.preventDefault();
-    const results = [
-      ...document.querySelectorAll<HTMLElement>("[data-upcoming-item]"),
-    ];
-    const current = results.indexOf(event.currentTarget);
-    const change = event.key === "ArrowDown" ? 1 : -1;
-    results[(current + change + results.length) % results.length]?.focus();
-  }
-
   const courseName = (id: number | null) =>
     courses.find((course) => course.id === id)?.name;
   const categoryName = (id: number | null) =>
@@ -107,12 +78,7 @@ export function UpcomingPage() {
   const renderItems = (sectionItems: Task[]) => (
     <ul className="upcoming-list">
       {sectionItems.map((item) => (
-        <li
-          key={item.id}
-          tabIndex={0}
-          data-upcoming-item
-          onKeyDown={moveResultFocus}
-        >
+        <li key={item.id}>
           <input
             type="checkbox"
             checked={item.completedAt !== null}
@@ -154,13 +120,10 @@ export function UpcomingPage() {
         <label className="search-field">
           Search
           <input
-            ref={searchRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={focusFirstResult}
             placeholder="Search titles, descriptions, and notes"
           />
-          <kbd>Ctrl+K</kbd>
         </label>
         <label>
           Course

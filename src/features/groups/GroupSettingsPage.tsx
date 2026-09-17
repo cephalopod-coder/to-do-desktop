@@ -1,29 +1,20 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { groupApi } from "./api";
-import type { Category, Course } from "./types";
+import type { Category } from "./types";
 import { PreferencesPanel } from "../settings/PreferencesPanel";
 
 export function GroupSettingsPage() {
-  const [courses, setCourses] = useState<Course[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [nextCourses, nextCategories] = await Promise.all([
-        groupApi.listCourses(),
-        groupApi.listCategories(),
-      ]);
-      setCourses(nextCourses);
-      setCategories(nextCategories);
+      setCategories(await groupApi.listCategories());
       setError(null);
     } catch (reason) {
       setError(
-        reason instanceof Error
-          ? reason.message
-          : "Could not load courses and categories",
+        reason instanceof Error ? reason.message : "Could not load categories",
       );
     }
   }, []);
@@ -34,33 +25,12 @@ export function GroupSettingsPage() {
     void load();
   }, [load]);
 
-  async function saveCourse(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const input = {
-      name: String(form.get("name") ?? "").trim(),
-      color: String(form.get("color") ?? "#FFCC00"),
-      semester: String(form.get("semester") ?? "").trim() || null,
-    };
-    try {
-      if (editingCourse) await groupApi.updateCourse(editingCourse.id, input);
-      else await groupApi.createCourse(input);
-      setEditingCourse(null);
-      event.currentTarget.reset();
-      await load();
-    } catch (reason) {
-      setError(
-        reason instanceof Error ? reason.message : "Could not save course",
-      );
-    }
-  }
-
   async function saveCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const input = {
       name: String(form.get("name") ?? "").trim(),
-      color: String(form.get("color") ?? "#FFCC00"),
+      color: String(form.get("color") ?? "#F4EFE4"),
     };
     try {
       if (editingCategory)
@@ -76,22 +46,6 @@ export function GroupSettingsPage() {
     }
   }
 
-  async function removeCourse(course: Course) {
-    if (
-      !window.confirm(
-        `Permanently delete “${course.name}”? Existing tasks will keep working but lose this course.`,
-      )
-    )
-      return;
-    try {
-      await groupApi.deleteCourse(course.id);
-      await load();
-    } catch (reason) {
-      setError(
-        reason instanceof Error ? reason.message : "Could not delete course",
-      );
-    }
-  }
   async function removeCategory(category: Category) {
     if (
       !window.confirm(
@@ -124,77 +78,6 @@ export function GroupSettingsPage() {
       )}
       <div className="settings-grid">
         <section className="settings-card">
-          <h2>Courses</h2>
-          <p>Archive finished courses to keep historical tasks intact.</p>
-          <form
-            className="group-form"
-            onSubmit={(event) => void saveCourse(event)}
-            key={editingCourse?.id ?? "new-course"}
-          >
-            <input
-              name="name"
-              aria-label="Course name"
-              placeholder="Course name"
-              defaultValue={editingCourse?.name ?? ""}
-              required
-              maxLength={100}
-            />
-            <input
-              name="semester"
-              aria-label="Semester"
-              placeholder="Semester (optional)"
-              defaultValue={editingCourse?.semester ?? ""}
-            />
-            <input
-              name="color"
-              aria-label="Course colour"
-              type="color"
-              defaultValue={editingCourse?.color ?? "#FFCC00"}
-            />
-            <button className="primary" type="submit">
-              {editingCourse ? "Update" : "Add"}
-            </button>
-            {editingCourse && (
-              <button type="button" onClick={() => setEditingCourse(null)}>
-                Cancel
-              </button>
-            )}
-          </form>
-          <ul className="group-list">
-            {courses.map((course) => (
-              <li
-                key={course.id}
-                className={course.isArchived ? "archived" : ""}
-              >
-                <span
-                  className="color-dot"
-                  style={{ background: course.color }}
-                />
-                <span>
-                  <strong>{course.name}</strong>
-                  {course.semester && <small>{course.semester}</small>}
-                </span>
-                <button onClick={() => setEditingCourse(course)}>Edit</button>
-                <button
-                  onClick={() =>
-                    void groupApi
-                      .archiveCourse(course.id, !course.isArchived)
-                      .then(load)
-                  }
-                >
-                  {course.isArchived ? "Restore" : "Archive"}
-                </button>
-                <button
-                  className="danger-text"
-                  onClick={() => void removeCourse(course)}
-                >
-                  Delete
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="settings-card">
           <h2>Categories</h2>
           <p>Use one optional general category per task.</p>
           <form
@@ -214,7 +97,7 @@ export function GroupSettingsPage() {
               name="color"
               aria-label="Category colour"
               type="color"
-              defaultValue={editingCategory?.color ?? "#FFCC00"}
+              defaultValue={editingCategory?.color ?? "#F4EFE4"}
             />
             <button className="primary" type="submit">
               {editingCategory ? "Update" : "Add"}

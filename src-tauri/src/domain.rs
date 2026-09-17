@@ -97,3 +97,49 @@ pub struct Preferences {
     pub week_start_day: String,
     pub notifications_enabled: bool,
 }
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Assessment {
+    pub id: i64,
+    pub course_id: Option<i64>,
+    pub assessment_type: String,
+    pub assessment_date: String,
+    pub assessment_time: String,
+    pub location: String,
+    pub delivery_mode: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssessmentInput {
+    pub course_id: Option<i64>,
+    pub assessment_type: String,
+    pub assessment_date: String,
+    pub assessment_time: String,
+    pub location: String,
+    pub delivery_mode: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Meeting {
+    pub id: i64,
+    pub name: String,
+    pub course_id: Option<i64>,
+    pub meeting_date: String,
+    pub meeting_time: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeetingInput {
+    pub name: String,
+    pub course_id: Option<i64>,
+    pub meeting_date: String,
+    pub meeting_time: String,
+}

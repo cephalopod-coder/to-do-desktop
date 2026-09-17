@@ -13,6 +13,7 @@ import {
   localDate,
   recommend,
 } from "../today/planning";
+import { DatePicker } from "../../components/DatePicker";
 
 const schema = z
   .object({
@@ -87,29 +88,6 @@ export function TaskPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
-
-  useEffect(() => {
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey && event.key.toLowerCase() === "n") {
-        event.preventDefault();
-        setEditing(null);
-        setOpen(true);
-        setError(null);
-      }
-      if (event.ctrlKey && event.key === "Enter" && open) {
-        event.preventDefault();
-        document
-          .querySelector<HTMLFormElement>(".dialog form")
-          ?.requestSubmit();
-      }
-      if (event.key === "Escape" && open) {
-        event.preventDefault();
-        setOpen(false);
-      }
-    };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [open]);
 
   async function quickAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -444,18 +422,18 @@ export function TaskPage() {
               </label>
               <label>
                 Planned date
-                <input
+                <DatePicker
                   name="plannedDate"
-                  type="date"
-                  defaultValue={value.plannedDate ?? ""}
+                  label="Planned date"
+                  initialValue={value.plannedDate}
                 />
               </label>
               <label>
                 Due date
-                <input
+                <DatePicker
                   name="dueDate"
-                  type="date"
-                  defaultValue={value.dueDate ?? ""}
+                  label="Due date"
+                  initialValue={value.dueDate}
                 />
               </label>
               <label>

@@ -15,13 +15,15 @@ The application is local-first and works offline. It has no accounts, cloud back
 - Today dashboard: planned, overdue, upcoming, remaining workload, and a recommended next task
 - Task CRUD with separate deadline and work date, priority, estimates, actual duration, course, category, description, and notes
 - Assignments containing subtasks, with derived progress and remaining time
+- Tests with course, date, time, location, assessment type, and delivery mode
+- Meetings with name, date, time, and an optional course
 - Course and general-category management
 - Day, week, and month calendar views
 - Upcoming view, search, and filters
 - Transparent deterministic task recommendations
-- Daily capacity, overload warnings, unscheduled work, and rescheduling
+- Unscheduled work and rescheduling
 - Simple quick-add and a complete task form
-- Settings and keyboard shortcuts
+- Settings
 - SQLite migrations, backup, restore, and CSV export
 
 ## Approved Architecture
@@ -131,6 +133,10 @@ Indexes cover planned date, due date, parent/order, course, category, kind, and 
 
 Key, validated JSON value, and update timestamp. Initial settings cover theme, default duration, default daily capacity, week start, and notification preferences.
 
+### `assessments`
+
+Tests are stored separately from schedulable work items with an optional course, local date and time, typed location, quiz/midterm/final type, and online/in-person delivery mode. Meetings have a name, local date and time, and optional course.
+
 ### `daily_capacity_overrides`
 
 Local date primary key and a non-negative capacity in minutes.
@@ -159,7 +165,7 @@ Add migrations, Rust repositories, typed commands, task CRUD, the complete form,
 
 ### Milestone 2 — Today and quick add
 
-Add planned, overdue, upcoming and workload summaries; title-first quick add; deterministic recommendation with explanation; and add/save/close/Today shortcuts. Acceptance: Today is useful for daily work and boundary calculations are tested.
+Add planned, overdue, upcoming and workload summaries; title-first quick add; and deterministic recommendation with explanation. Acceptance: Today is useful for daily work and boundary calculations are tested.
 
 ### Milestone 3 — Assignments and subtasks
 
@@ -167,11 +173,11 @@ Add assignment/subtask CRUD, ordering, progress, remaining time, daily planning,
 
 ### Milestone 4 — Upcoming, search, and filters
 
-Add upcoming/overdue lists, days remaining, text search, course/category/type/completion filters, and keyboard navigation. Acceptance: filters combine consistently with clear empty states.
+Add upcoming/overdue lists, days remaining, text search, and course/category/type/completion filters. Acceptance: filters combine consistently with clear empty states.
 
-### Milestone 5 — Calendar and workload
+### Milestone 5 — Calendar and planning
 
-Add month, then week/day views; distinct work/deadline styling; accessible rescheduling; capacity overrides; overload warnings; and unscheduled work. Acceptance: views agree and rescheduling works without drag-and-drop.
+Add month, then week/day views; distinct work/deadline styling; accessible rescheduling; and unscheduled work. Acceptance: views agree and rescheduling works without drag-and-drop.
 
 ### Milestone 6 — Settings and data portability
 

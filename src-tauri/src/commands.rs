@@ -4,13 +4,61 @@ use tauri::State;
 use crate::{
     db::{Database, repository},
     domain::{
-        Assignment, Category, CategoryInput, Course, CourseInput, PlanningSettings, Preferences,
-        Task, TaskInput,
+        Assessment, AssessmentInput, Assignment, Category, CategoryInput, Course, CourseInput,
+        Meeting, MeetingInput, PlanningSettings, Preferences, Task, TaskInput,
     },
     error::CommandError,
 };
 
 type CommandResult<T> = Result<T, CommandError>;
+
+#[tauri::command]
+pub fn list_assessments(database: State<'_, Database>) -> CommandResult<Vec<Assessment>> {
+    database
+        .with_connection(repository::list_assessments)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub fn create_assessment(
+    database: State<'_, Database>,
+    input: AssessmentInput,
+) -> CommandResult<Assessment> {
+    database
+        .with_connection(|connection| repository::create_assessment(connection, &input))
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub fn delete_assessment(database: State<'_, Database>, id: i64) -> CommandResult<()> {
+    database
+        .with_connection(|connection| repository::delete_assessment(connection, id))
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub fn list_meetings(database: State<'_, Database>) -> CommandResult<Vec<Meeting>> {
+    database
+        .with_connection(repository::list_meetings)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub fn create_meeting(
+    database: State<'_, Database>,
+    input: MeetingInput,
+) -> CommandResult<Meeting> {
+    database
+        .with_connection(|connection| repository::create_meeting(connection, &input))
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub fn delete_meeting(database: State<'_, Database>, id: i64) -> CommandResult<()> {
+    database
+        .with_connection(|connection| repository::delete_meeting(connection, id))
+        .map_err(Into::into)
+}
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]

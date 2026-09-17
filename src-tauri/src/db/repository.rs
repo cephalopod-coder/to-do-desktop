@@ -2,13 +2,84 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::{
     domain::{
-        Assignment, Category, CategoryInput, Course, CourseInput, PlanningSettings, Preferences,
-        Task, TaskInput,
+        Assessment, AssessmentInput, Assignment, Category, CategoryInput, Course, CourseInput,
+        Meeting, MeetingInput, PlanningSettings, Preferences, Task, TaskInput,
     },
     error::{AppError, AppResult},
 };
 
 const TASK_COLUMNS: &str = "id, parent_id, kind, title, description, notes, course_id, category_id, priority, due_date, due_time, planned_date, estimated_minutes, actual_minutes, completed_at, created_at, updated_at";
+
+pub fn list_assessments(connection: &Connection) -> AppResult<Vec<Assessment>> {
+    let mut statement = connection.prepare(
+        "SELECT id, course_id, assessment_type, assessment_date, assessment_time, location, delivery_mode, created_at, updated_at FROM assessments ORDER BY assessment_date, assessment_time, created_at",
+    )?;
+    Ok(statement
+        .query_map([], map_assessment)?
+        .collect::<Result<Vec<_>, _>>()?)
+}
+
+pub fn create_assessment(
+    connection: &Connection,
+    input: &AssessmentInput,
+) -> AppResult<Assessment> {
+    validate_assessment(input)?;
+    if let Some(course_id) = input.course_id {
+        let is_active = connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM courses WHERE id = ? AND is_archived = 0)",
+            [course_id],
+            |row| row.get::<_, bool>(0),
+        )?;
+        if !is_active {
+            return Err(AppError::Validation(
+                "Select an active course or no course".into(),
+            ));
+        }
+    }
+    connection.execute(
+        "INSERT INTO assessments(course_id, assessment_type, assessment_date, assessment_time, location, delivery_mode) VALUES (?, ?, ?, ?, ?, ?)",
+        params![input.course_id, input.assessment_type, input.assessment_date, input.assessment_time, input.location.trim(), input.delivery_mode],
+    )?;
+    get_assessment(connection, connection.last_insert_rowid())
+}
+
+pub fn delete_assessment(connection: &Connection, id: i64) -> AppResult<()> {
+    if connection.execute("DELETE FROM assessments WHERE id = ?", [id])? == 0 {
+        return Err(AppError::NotFound);
+    }
+    Ok(())
+}
+
+pub fn list_meetings(connection: &Connection) -> AppResult<Vec<Meeting>> {
+    let mut statement = connection.prepare(
+        "SELECT id, name, course_id, meeting_date, meeting_time, created_at, updated_at FROM meetings ORDER BY meeting_date, meeting_time, created_at",
+    )?;
+    Ok(statement
+        .query_map([], map_meeting)?
+        .collect::<Result<Vec<_>, _>>()?)
+}
+
+pub fn create_meeting(connection: &Connection, input: &MeetingInput) -> AppResult<Meeting> {
+    validate_meeting(input)?;
+    validate_active_course(connection, input.course_id)?;
+    connection.execute(
+        "INSERT INTO meetings(name, course_id, meeting_date, meeting_time) VALUES (?, ?, ?, ?)",
+        params![
+            input.name.trim(),
+            input.course_id,
+            input.meeting_date,
+            input.meeting_time
+        ],
+    )?;
+    get_meeting(connection, connection.last_insert_rowid())
+}
+
+pub fn delete_meeting(connection: &Connection, id: i64) -> AppResult<()> {
+    if connection.execute("DELETE FROM meetings WHERE id = ?", [id])? == 0 {
+        return Err(AppError::NotFound);
+    }
+    Ok(())
+}
 
 pub fn list_tasks(connection: &Connection) -> AppResult<Vec<Task>> {
     let mut statement = connection.prepare(&format!(
@@ -452,6 +523,54 @@ fn get_item(connection: &Connection, id: i64) -> AppResult<Task> {
         .ok_or(AppError::NotFound)
 }
 
+fn get_assessment(connection: &Connection, id: i64) -> AppResult<Assessment> {
+    connection
+        .query_row(
+            "SELECT id, course_id, assessment_type, assessment_date, assessment_time, location, delivery_mode, created_at, updated_at FROM assessments WHERE id = ?",
+            [id],
+            map_assessment,
+        )
+        .optional()?
+        .ok_or(AppError::NotFound)
+}
+
+fn map_assessment(row: &Row<'_>) -> rusqlite::Result<Assessment> {
+    Ok(Assessment {
+        id: row.get(0)?,
+        course_id: row.get(1)?,
+        assessment_type: row.get(2)?,
+        assessment_date: row.get(3)?,
+        assessment_time: row.get(4)?,
+        location: row.get(5)?,
+        delivery_mode: row.get(6)?,
+        created_at: row.get(7)?,
+        updated_at: row.get(8)?,
+    })
+}
+
+fn get_meeting(connection: &Connection, id: i64) -> AppResult<Meeting> {
+    connection
+        .query_row(
+            "SELECT id, name, course_id, meeting_date, meeting_time, created_at, updated_at FROM meetings WHERE id = ?",
+            [id],
+            map_meeting,
+        )
+        .optional()?
+        .ok_or(AppError::NotFound)
+}
+
+fn map_meeting(row: &Row<'_>) -> rusqlite::Result<Meeting> {
+    Ok(Meeting {
+        id: row.get(0)?,
+        name: row.get(1)?,
+        course_id: row.get(2)?,
+        meeting_date: row.get(3)?,
+        meeting_time: row.get(4)?,
+        created_at: row.get(5)?,
+        updated_at: row.get(6)?,
+    })
+}
+
 fn map_task(row: &Row<'_>) -> rusqlite::Result<Task> {
     Ok(Task {
         id: row.get(0)?,
@@ -514,6 +633,101 @@ fn validate_task(input: &TaskInput) -> AppResult<()> {
         return Err(AppError::Validation("Durations cannot be negative".into()));
     }
     Ok(())
+}
+
+fn validate_assessment(input: &AssessmentInput) -> AppResult<()> {
+    if input.location.trim().is_empty() {
+        return Err(AppError::Validation("Location is required".into()));
+    }
+    if input.location.trim().chars().count() > 200 {
+        return Err(AppError::Validation(
+            "Location must be 200 characters or fewer".into(),
+        ));
+    }
+    if !matches!(input.assessment_type.as_str(), "quiz" | "midterm" | "final") {
+        return Err(AppError::Validation(
+            "Assessment type must be quiz, midterm, or final".into(),
+        ));
+    }
+    if !is_local_date(&input.assessment_date) {
+        return Err(AppError::Validation("A valid test date is required".into()));
+    }
+    if !is_local_time(&input.assessment_time) {
+        return Err(AppError::Validation("A valid test time is required".into()));
+    }
+    if !matches!(input.delivery_mode.as_str(), "online" | "in_person") {
+        return Err(AppError::Validation(
+            "Delivery mode must be online or in person".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_meeting(input: &MeetingInput) -> AppResult<()> {
+    if input.name.trim().is_empty() {
+        return Err(AppError::Validation("Meeting name is required".into()));
+    }
+    if input.name.trim().chars().count() > 200 {
+        return Err(AppError::Validation(
+            "Meeting name must be 200 characters or fewer".into(),
+        ));
+    }
+    if !is_local_date(&input.meeting_date) {
+        return Err(AppError::Validation(
+            "A valid meeting date is required".into(),
+        ));
+    }
+    if !is_local_time(&input.meeting_time) {
+        return Err(AppError::Validation(
+            "A valid meeting time is required".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_active_course(connection: &Connection, course_id: Option<i64>) -> AppResult<()> {
+    if let Some(course_id) = course_id {
+        let is_active = connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM courses WHERE id = ? AND is_archived = 0)",
+            [course_id],
+            |row| row.get::<_, bool>(0),
+        )?;
+        if !is_active {
+            return Err(AppError::Validation(
+                "Select an active course or no course".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn is_local_date(value: &str) -> bool {
+    let parts = value
+        .split('-')
+        .map(str::parse::<u32>)
+        .collect::<Result<Vec<_>, _>>();
+    let Ok([year, month, day]) = parts.as_deref() else {
+        return false;
+    };
+    if *year < 1 || !(1..=12).contains(month) {
+        return false;
+    }
+    let leap_year = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days_in_month = match month {
+        2 if leap_year => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    (1..=days_in_month).contains(day)
+}
+
+fn is_local_time(value: &str) -> bool {
+    let parts = value
+        .split(':')
+        .map(str::parse::<u32>)
+        .collect::<Result<Vec<_>, _>>();
+    matches!(parts.as_deref(), Ok([hour, minute]) if *hour <= 23 && *minute <= 59)
 }
 
 fn validate_group(name: &str, color: &str) -> AppResult<()> {
@@ -634,6 +848,84 @@ mod tests {
                 assert!(set_course_archived(connection, course.id, true)?.is_archived);
                 delete_category(connection, category.id)?;
                 assert!(list_categories(connection)?.is_empty());
+                Ok(())
+            })
+            .unwrap();
+    }
+
+    #[test]
+    fn assessment_round_trip_and_validation() {
+        let database = Database::in_memory().unwrap();
+        database
+            .with_connection(|connection| {
+                let course = create_course(
+                    connection,
+                    &CourseInput {
+                        name: "CPSC 210".into(),
+                        color: "#ffffff".into(),
+                        semester: None,
+                    },
+                )?;
+                let assessment = create_assessment(
+                    connection,
+                    &AssessmentInput {
+                        course_id: Some(course.id),
+                        assessment_type: "midterm".into(),
+                        assessment_date: "2026-10-15".into(),
+                        assessment_time: "13:30".into(),
+                        location: "Room 101".into(),
+                        delivery_mode: "in_person".into(),
+                    },
+                )?;
+                assert_eq!(list_assessments(connection)?.len(), 1);
+                assert_eq!(assessment.course_id, Some(course.id));
+                assert_eq!(assessment.assessment_time, "13:30");
+                delete_assessment(connection, assessment.id)?;
+                assert!(list_assessments(connection)?.is_empty());
+
+                let invalid = AssessmentInput {
+                    course_id: None,
+                    assessment_type: "exam".into(),
+                    assessment_date: "2026-10-15".into(),
+                    assessment_time: "13:30".into(),
+                    location: "Online portal".into(),
+                    delivery_mode: "online".into(),
+                };
+                assert!(matches!(
+                    create_assessment(connection, &invalid),
+                    Err(AppError::Validation(_))
+                ));
+                let invalid_date = AssessmentInput {
+                    assessment_type: "quiz".into(),
+                    assessment_date: "2026-02-31".into(),
+                    ..invalid
+                };
+                assert!(matches!(
+                    create_assessment(connection, &invalid_date),
+                    Err(AppError::Validation(_))
+                ));
+                Ok(())
+            })
+            .unwrap();
+    }
+
+    #[test]
+    fn meeting_round_trip() {
+        let database = Database::in_memory().unwrap();
+        database
+            .with_connection(|connection| {
+                let meeting = create_meeting(
+                    connection,
+                    &MeetingInput {
+                        name: "Study group".into(),
+                        course_id: None,
+                        meeting_date: "2026-11-03".into(),
+                        meeting_time: "16:00".into(),
+                    },
+                )?;
+                assert_eq!(list_meetings(connection)?[0].name, "Study group");
+                delete_meeting(connection, meeting.id)?;
+                assert!(list_meetings(connection)?.is_empty());
                 Ok(())
             })
             .unwrap();

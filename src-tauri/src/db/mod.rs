@@ -11,6 +11,10 @@ use crate::error::{AppError, AppResult};
 pub mod repository;
 
 const INITIAL_MIGRATION: &str = include_str!("migrations/0001_initial.sql");
+const ASSESSMENTS_MIGRATION: &str = include_str!("migrations/0002_assessments.sql");
+const MEETINGS_MIGRATION: &str =
+    include_str!("migrations/0003_meetings_and_assessment_locations.sql");
+const LATEST_SCHEMA_VERSION: i64 = 3;
 
 pub struct Database {
     connection: std::sync::Mutex<Connection>,
@@ -77,7 +81,7 @@ impl Database {
             candidate.query_row("SELECT MAX(version) FROM schema_migrations", [], |row| {
                 row.get(0)
             })?;
-        if version != 1 {
+        if version != LATEST_SCHEMA_VERSION {
             return Err(AppError::Validation(format!(
                 "Unsupported backup schema version: {version}"
             )));
@@ -109,16 +113,25 @@ fn migrate(connection: &Connection) -> AppResult<()> {
     connection.execute_batch(
         "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);",
     )?;
-    let applied = connection.query_row(
-        "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 1)",
-        [],
-        |row| row.get::<_, bool>(0),
-    )?;
-    if !applied {
-        let transaction = connection.unchecked_transaction()?;
-        transaction.execute_batch(INITIAL_MIGRATION)?;
-        transaction.execute("INSERT INTO schema_migrations(version) VALUES (1)", [])?;
-        transaction.commit()?;
+    for (version, sql) in [
+        (1, INITIAL_MIGRATION),
+        (2, ASSESSMENTS_MIGRATION),
+        (3, MEETINGS_MIGRATION),
+    ] {
+        let applied = connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = ?)",
+            [version],
+            |row| row.get::<_, bool>(0),
+        )?;
+        if !applied {
+            let transaction = connection.unchecked_transaction()?;
+            transaction.execute_batch(sql)?;
+            transaction.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?)",
+                [version],
+            )?;
+            transaction.commit()?;
+        }
     }
     Ok(())
 }
@@ -133,6 +146,31 @@ mod tests {
         database
             .with_connection(migrate)
             .expect("second migration run should succeed");
+    }
+
+    #[test]
+    fn upgrades_a_version_one_database() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);",
+            )
+            .unwrap();
+        connection.execute_batch(INITIAL_MIGRATION).unwrap();
+        connection
+            .execute("INSERT INTO schema_migrations(version) VALUES (1)", [])
+            .unwrap();
+
+        migrate(&connection).unwrap();
+
+        let assessment_table_exists: bool = connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'assessments')",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(assessment_table_exists);
     }
 
     #[test]
